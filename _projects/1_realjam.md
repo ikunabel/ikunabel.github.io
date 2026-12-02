@@ -13,7 +13,7 @@ permalink: /projects/real-time-human-ai-improvisation-on-the-yamaha-disklavier/
 I am currently pursuing my master's thesis under Prof. Holger Hoos, exploring real-time human-AI musical interaction on a Yamaha Disklavier MIDI keyboard. The goal is to fine-tune a chord accompaniment agent with reinforcement learning (RL) to generate musically sensible chords in response to a melody played by a human performer. My project proposes methodological extensions to the lineage of work consisting of [ReaLchords](https://arxiv.org/abs/2506.14723) (Wu et al., 2024), [ReaLJam](https://arxiv.org/abs/2502.21267) (Scarlatos et al., 2025) and [Generative Adversarial Post-Training](https://arxiv.org/abs/2511.17879) (Wu et al., 2025).
 
 <div class="row justify-content-center">
-    <div class="col-12 mt-3 mt-md-0">
+    <div class="col-12 mt-3 mt-md-0" style="flex: 0 0 70%; max-width: 70%;">
         {% include video.liquid path="assets/videos/disklavier_improv_small.mp4" class="img-fluid rounded z-depth-1" controls=true caption="The agent accompanies my melody in auto mode on the Disklavier" %}
     </div>
 </div>
@@ -43,7 +43,7 @@ After pre-training a small decoder on about 350 hours of songs, the model can ge
 **More data, more styles.** The original work trained on four corpora (Hooktheory, POP909, Nottingham and Wikifonia). I added three more: the Chord Melody Dataset, JAZZMUS (popular tunes and jazz standards) and EMOPIA+ (emotion-labelled pop piano), all converted to one shared chord vocabulary. Every corpus turns out to matter. Leaving one out of training makes the model worse on that style of music, above all in its choice of chords.
 
 <div class="row justify-content-center">
-    <div class="col-sm-9 mt-3 mt-md-0">
+    <div class="col-12 mt-3 mt-md-0" style="flex: 0 0 60%; max-width: 60%;">
         {% include figure.liquid loading="eager" path="assets/img/tsne_by_dataset.png" title="t-SNE by dataset" caption="Different datasets cover different areas (musical styles) in the t-SNE space" class="img-fluid rounded z-depth-1" zoomable=true %}
     </div>
 </div>
@@ -51,7 +51,7 @@ After pre-training a small decoder on about 350 hours of songs, the model can ge
 **Increasing human agency.** ReaLJam's original auto mode leaves every decision to the AI: it listens to the melody and decides both when the chord changes and which chord it plays. I added two modes that hand part of this control back to the player.
 
 - In chord trigger mode, the player decides when the chord changes by pressing the Disklavier's left pedal, and the AI decides which chord fits the melody at that moment.
-- In complete mode, the player also shapes the harmony. While playing the melody with the right hand, the player presses a few notes of a chord with the left hand, such as a bass note or a partial chord. The AI then chooses among the chords that contain those notes and completes the chord with a full voicing around them. With the left pedal, the player decides whether the AI joins in on its own. While the pedal is up, the AI stays silent but keeps following the player's progression, so it can continue it seamlessly once it is let in.
+- In complete mode, the player also shapes the harmony. While playing the melody with the right hand, the player presses a few notes of a chord with the left hand, such as a bass note or a partial chord. The agent then chooses among the chords that contain those notes and completes the chord with a full voicing around them. With the left pedal, the player decides whether the AI joins in on its own. While the pedal is up, the AI stays silent but keeps following the player's progression, so it can continue it seamlessly once it is let in.
 
 **Real voicings.** The original system plays every chord as a block in one octave. I built a pipeline that mines the chords pianists actually played from large MIDI collections (Aria-MIDI and Jazzvar) and maps them back to chord symbols. The live system now draws its piano voicings from this lookup table.
 
