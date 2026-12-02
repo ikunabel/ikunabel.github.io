@@ -10,37 +10,37 @@ permalink: /projects/real-time-human-ai-improvisation-on-the-yamaha-disklavier/
 
 <i class="fa-brands fa-github"></i> [View on GitHub](https://github.com/ikunabel/realchords-pytorch)
 
-I am currently pursuing my master's thesis under Prof. Holger Hoos, exploring real-time human-AI musical interaction on a Yamaha Disklavier MIDI keyboard. The goal is to fine-tune a chord accompaniment agent with reinforcement learning (RL) to generate musically sensible chords in response to a melody played by a human performer. My project proposes methodological extensions to the lineage of work:
-
-- [Adaptive Accompaniment with ReaLchords](https://arxiv.org/abs/2506.14723) (Wu et al., 2024)
-- [ReaLJam: Real-Time Human-AI Music Jamming with Reinforcement Learning-Tuned Transformers](https://arxiv.org/abs/2502.21267) (Scarlatos et al., 2025)
-- [Generative Adversarial Post-Training Mitigates Reward Hacking in Live Human-AI Music Interaction](https://arxiv.org/abs/2511.17879) (Wu et al., 2025)
+I am currently pursuing my master's thesis under Prof. Holger Hoos, exploring real-time human-AI musical interaction on a Yamaha Disklavier MIDI keyboard. The goal is to fine-tune a chord accompaniment agent with reinforcement learning (RL) to generate musically sensible chords in response to a melody played by a human performer. My project proposes methodological extensions to the lineage of work consisting of [ReaLchords](https://arxiv.org/abs/2506.14723) (Wu et al., 2024), [ReaLJam](https://arxiv.org/abs/2502.21267) (Scarlatos et al., 2025) and [Generative Adversarial Post-Training](https://arxiv.org/abs/2511.17879) (Wu et al., 2025).
 
 <div class="row justify-content-center">
     <div class="col-12 mt-3 mt-md-0">
-        {% include video.liquid path="assets/videos/disklavier_improv_small.mp4" class="img-fluid rounded z-depth-1" controls=true caption="Me playing a melody; the AI accompanies on the Disklavier, live." %}
+        {% include video.liquid path="assets/videos/disklavier_improv_small.mp4" class="img-fluid rounded z-depth-1" controls=true caption="The agent accompanies my melody in auto mode on the Disklavier" %}
     </div>
 </div>
 
-## The problem
+## User study
 
-A chord model trained only to predict the next chord of real songs works as long as the music looks like its training data. In a live jam it does not: the player does something unexpected, the model plays a chord that does not fit, and from then on it is continuing its own mistakes, a situation it never saw in training. Errors compound and it does not recover.
+We are planning a user study in January 2027, where we invite professional and amateur musicians to play with the agentic Disklavier and share their experience. We hope to gather valuable insights into how interaction with the agentic piano shapes the players' creative process, and whether players experience agency across the three modes: auto mode (automatic chord accompaniment), chord trigger mode (triggering a chord at any time) and complete mode (also using the left hand to guide the chords).
 
-## Approach
+## Adaptive Accompaniment with ReaLchords
 
-After the usual pre-training, the model is fine-tuned with RL: it plays thousands of practice jams against melodies from the data, and each attempt is scored. The scores come from:
+After pre-training a small decoder on about 350 hours of songs, the model can generate sensible chord progressions for a given melody. However, it quickly drifts into out-of-distribution states whenever the user plays an unexpected melody, for example by transposing it mid-song or simply by making a mistake. To teach the model to recover from these out-of-distribution states, we let it generate chord accompaniments to ground-truth melodies, so that these on-policy rollouts naturally contain mistakes that the model itself makes. Then, the on-policy rollouts are scored by a reward ensemble, which is the training objective for PPO.
 
-- **Reward models** that judge the accompaniment. These are separate neural networks trained on real songs:
-    - a contrastive harmony reward embeds a melody and a chord sequence and scores how well they belong together, compared with chords from other songs;
-    - a discriminative harmony reward is a classifier that tells a real melody–chord pair from a mismatched one;
-    - two rhythm rewards do the same on timing only, i.e. when notes and chords start.
-- **A teacher** that can see the future. A second model sees the whole melody, including what comes next. The live model is pulled towards its judgement (knowledge distillation), which teaches it to anticipate.
-- **An adversarial critic** (GAPT). It is trained alongside the live model to tell its chords from real ones. This keeps the model from "gaming" the fixed reward models.
-- **Penalties** for degenerate output, such as silence or endless repetition.
+**Harmonic rewards.** A contrastive model encodes melody and chords separately and is trained InfoNCE-style to match each melody to its own chords against the other songs' chords in the batch. Because it only compares two summaries, it judges the global harmonic coherence between melody and harmony. A discriminative model reads melody and chords jointly and is trained as a real/fake classifier on real pairs versus shuffled melodies. Because it attends across both lanes, it can judge local coherence, comparing each melody note with the chord under it.
 
-## Contributions and results
+**Rhythmic rewards.** They judge the rollouts similarly to the harmonic rewards, but they only see the rhythm, not the actual pitches and chord labels.
 
-- **More data, more styles.** The original work trained on four corpora (Hooktheory, POP909, Nottingham, Wikifonia). I added three: the Chord Melody Dataset, JAZZMUS (popular tunes and jazz standards) and EMOPIA+ (emotion-labelled pop piano), all converted to one shared chord vocabulary. Finding: every corpus matters. Leaving one out of training makes the model worse on that style of music, specifically in which chords it plays.
+**Adversarial critic.** Fixed reward models can be gamed with patterns that score well but sound poor. Generative Adversarial Post-Training (GAPT) therefore adds a discriminator, trained alongside the online model, that learns to tell the model's latest output from real music, so any such pattern soon stops paying off. An entropy bonus keeps the choices varied.
+
+**Knowledge distillation from a teacher model.** An encoder–decoder is trained on the same data as the decoder, but due to its architecture, it can see the whole future melody at each chord prediction step. Via knowledge distillation, at each step the online model is penalised for diverging from the teacher's output distribution, which teaches it to anticipate the melody.
+
+## My contributions
+
+**Multi-scale rewards.** I extended the harmonic rewards to sliding windows down to a single bar, to give RL a more local signal. Even one bar still separates matching from mismatched chords. Without the adversarial critic, however, these rewards push the model into a rigid pattern of one chord per bar or per beat.
+
+**Rewards are hackable.** By probing the reward models with controlled changes, such as extra chord changes and shifted timing, I noticed certain failure modes. After RL fine-tuning, the more notes the user plays, the more often the model changes chords, whereas in real music, mostly one or two chords occur per bar. This is caused by the discriminative rhythm model rewarding extra chord changes on the beat as a side effect. Removing this reward restores a realistic number of chord changes, but then the model's rhythm becomes very rigid and unnatural, playing only chords that last a whole bar. I am currently testing reward variants that keep a realistic harmony while also not collapsing the rhythmic diversity of the accompaniment.
+
+**More data, more styles.** The original work trained on four corpora (Hooktheory, POP909, Nottingham and Wikifonia). I added three more: the Chord Melody Dataset, JAZZMUS (popular tunes and jazz standards) and EMOPIA+ (emotion-labelled pop piano), all converted to one shared chord vocabulary. Every corpus turns out to matter. Leaving one out of training makes the model worse on that style of music, above all in its choice of chords.
 
 <div class="row justify-content-center">
     <div class="col-sm-9 mt-3 mt-md-0">
@@ -48,19 +48,11 @@ After the usual pre-training, the model is fine-tuned with RL: it plays thousand
     </div>
 </div>
 
-- **Recovery tests.** I measure how the model copes with a cold start (no history), and with a melody that suddenly jumps to a distant key. Finding: RL is what makes the model recover. The RL-trained models get back to fitting chords; the model trained only on real songs stays lost.
-- **Probing the reward models.** I fed the reward models chord sequences with controlled changes (extra chord changes, shifted timing) to see what each one actually pays for. Finding: play faster, and the chords change faster, even when they should not.
-    - After RL, the AI ties its chord changes to how many notes the player plays. A fast run of notes makes it change chords much more often, while in real songs the harmony mostly keeps its own pace (one or two chords per bar) whatever the melody does.
-    - For a player this is not always desirable: a quick passage over one held harmony makes the accompaniment restless.
-    - The cause: the rhythm reward pays for extra chord changes on the beat, so the model learns to "game" it by following the melody's note density. Removing that reward brings the number of chord changes back to the level of real music and weakens the link to the melody, but the model then falls into a rigid grid of half-bar and one-bar chords. So there is no simple fix by switching a reward off.
-    - RL still brings the chords closer to the melody harmonically. I am now testing training variants that keep this gain without the restless chord rhythm.
-- **Multi-scale reward models.** I trained the harmony rewards on sliding windows of several lengths, down to a single bar, to give the RL training a more local signal than one score per song. Finding: even a one-bar window still tells matching from mismatched chords. But in RL without GAPT's adversarial critic, these rewards push the model into one rigid pattern (one chord per bar or per beat); with the critic, the collapse does not happen.
-- **Interaction modes** that keep the player in control. In the standard mode the AI decides both when the chord changes and which chord. In the mode I added, the player decides when, by pressing the Disklavier's left pedal, and the AI decides which chord fits.
-- **Real voicings.** The original system plays every chord as a block in one octave. I built a pipeline that mines chords people actually played, from large MIDI collections (Aria-MIDI and Jazzvar), and maps them back to chord symbols. The live system now picks real piano voicings from this lookup table.
-- **Checking the metrics themselves.** I test whether the evaluation metrics can tell good accompaniment from bad, on all seven corpora.
+**Increasing human agency.** ReaLJam's original auto mode leaves every decision to the AI: it listens to the melody and decides both when the chord changes and which chord it plays. I added two modes that hand part of this control back to the player.
 
-In a side study I also look at jazz walking bass, with the Weimar Jazz Database and FiloBass.
+- In chord trigger mode, the player decides when the chord changes by pressing the Disklavier's left pedal, and the AI decides which chord fits the melody at that moment.
+- In complete mode, the player also shapes the harmony. While playing the melody with the right hand, the player presses a few notes of a chord with the left hand, such as a bass note or a partial chord. The AI then chooses among the chords that contain those notes and completes the chord with a full voicing around them. With the left pedal, the player decides whether the AI joins in on its own. While the pedal is up, the AI stays silent but keeps following the player's progression, so it can continue it seamlessly once it is let in.
 
-## User study
+**Real voicings.** The original system plays every chord as a block in one octave. I built a pipeline that mines the chords pianists actually played from large MIDI collections (Aria-MIDI and Jazzvar) and maps them back to chord symbols. The live system now draws its piano voicings from this lookup table.
 
-In January 2027, professional and amateur musicians will play with the system on the Disklavier. The study will show how the findings above hold up with real players, and where they shut the AI out or override it.
+In a side study, I also look at jazz walking bass, with the Weimar Jazz Database and FiloBass.
